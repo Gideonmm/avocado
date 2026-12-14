@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Avocado Manager",
+    "slug": "avocado-manager",
+    "version": "1.0.0",
+    "scheme": "avocado",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "expo-font"
+    ],
+    "android": {
+      "package": "com.avocado.manager"
+    },
+    "ios": {
+      "bundleIdentifier": "com.avocado.manager"
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "e42fd0b7-c6b4-45c4-a116-ec4a384cd662"
+      }
+    }
+  }
+}
