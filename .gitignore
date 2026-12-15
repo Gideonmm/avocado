@@ -1,3 +1,22 @@
+# Expo app
 node_modules/
 .expo/
+dist/
+web-build/
+
+# Backend
+venv/
+.venv/
+__pycache__/
+*.pyc
+test.sqlite3
+staticfiles/
+body.json
+
+# Editor
+.vscode/
+
+# Secrets (any folder)
 .env
+.env.*
+!.env.example

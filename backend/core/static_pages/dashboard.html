@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avocado Manager | Company dashboard</title>
+<style>
+:root{--g:#1B7F3B;--d:#14532D;--l:#E8F5EC;--t:#1F2937;--m:#6B7280;--line:#E5E7EB;--a:#B45309;--r:#B91C1C}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:var(--t);background:#fff}
+header{background:var(--g);color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:20px;margin:0}main{max-width:1100px;margin:0 auto;padding:20px}
+h2{color:var(--d);font-size:17px;margin:28px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px}.stat b{display:block;font-size:26px;color:var(--d)}
+.stat span{color:var(--m);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--m);font-weight:600;font-size:12px}.wrap{overflow-x:auto}
+input{padding:9px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+button{background:var(--g);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+button.ghost{background:var(--l);color:var(--g)}button.red{background:#fff;color:var(--r);border:1px solid var(--r)}
+button.out{background:#fff;color:var(--g)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row label{font-size:12px;color:var(--m);display:block;margin-bottom:3px}
+.badge{font-size:12px;font-weight:700;border:1px solid;border-radius:10px;padding:2px 8px}
+.Pending,.Accepted{color:var(--a)}.Approved{color:var(--g)}.Collected,.Done{color:var(--g);background:var(--l)}.Rejected{color:var(--r)}.Open{color:var(--a)}.Sold{color:var(--g);background:var(--l)}
+.tabs button{background:#fff;color:var(--g);border:1px solid var(--g);margin-right:6px}.tabs button.on{background:var(--g);color:#fff}
+#login{max-width:340px;margin:80px auto;padding:0 20px}#login input{width:100%;margin-bottom:10px}
+#err{color:var(--r);font-size:14px;min-height:20px}.empty{color:var(--m);padding:10px 0}
+</style></head><body>
+<div id="login" hidden>
+  <h1 style="color:var(--d)">Avocado Manager</h1><p style="color:var(--m)">Company dashboard. Log in with the company account.</p>
+  <input id="u" placeholder="Username" autocapitalize="none"><input id="p" type="password" placeholder="Password">
+  <div id="err"></div><button id="go" style="width:100%">Log in</button>
+</div>
+<div id="app" hidden>
+  <header><h1>Avocado Manager: Company dashboard</h1><button class="out" data-act="logout">Log out</button></header>
+  <main>
+    <div class="grid" id="stats"></div>
+    <h2>Prices (KES per kg)</h2><div class="card"><div class="row" id="prices"></div></div>
+    <h2>Produce from farmers</h2><div class="tabs" id="tabs" style="margin-bottom:10px"></div>
+    <div class="card wrap" id="listings"></div>
+    <h2>Services and requests</h2>
+    <div class="card"><div class="row"><div><label>Service</label><input id="o-title"></div><div><label>Price (KES)</label><input id="o-price" type="number"></div><button data-act="addOffer">Publish service</button></div></div>
+    <div class="card wrap" id="requests" style="margin-top:12px"></div>
+    <h2>Buyers</h2><div class="card wrap" id="buyers"></div>
+    <h2>Farmers</h2>
+    <div class="card"><div class="row"><div><label>Name</label><input id="f-name"></div><div><label>Phone</label><input id="f-phone"></div><div><label>Location</label><input id="f-place"></div><button data-act="addFarmer">Save farmer</button></div></div>
+    <div class="card wrap" id="farmers" style="margin-top:12px"></div>
+    <h2>Drop-off and pick-up points</h2>
+    <div class="card"><div class="row"><div><label>Name</label><input id="p-name"></div><div><label>Place</label><input id="p-place"></div><button data-act="addPoint">Save point</button></div></div>
+    <div class="card wrap" id="points" style="margin-top:12px"></div>
+  </main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token=localStorage.getItem('avo_tok'),S=null,filter='All';
+const badge=s=>'<span class="badge '+esc(s)+'">'+esc(s)+'</span>';
+const table=(head,rows)=>rows.length?'<table><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table>':'<div class="empty">Nothing here yet.</div>';
+async function api(path,method='GET',body){
+  const r=await fetch('/api'+path,{method,headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:body?JSON.stringify(body):undefined});
+  let d=null;try{d=await r.json()}catch(e){}
+  if(!r.ok){if(r.status===401&&token)logout();const m=d&&(d.detail||(Array.isArray(d)?d[0]:Object.values(d).flat()[0]));throw new Error(m||'Request failed ('+r.status+')')}
+  return d;
+}
+function logout(){token=null;localStorage.removeItem('avo_tok');show()}
+function show(){$('login').hidden=!!token;$('app').hidden=!token;if(token)load()}
+async function load(){try{S=await api('/state/');if(S.role!=='company'){alert('This dashboard is for the company account.');return logout()}render()}catch(e){if(token)alert(e.message)}}
+function render(){
+  const L=S.listings,kg=L.filter(l=>l.status!=='Rejected').reduce((a,l)=>a+l.kg,0);
+  $('stats').innerHTML=[[kg+' kg','Total produce listed'],[L.filter(l=>l.status==='Pending'&&l.sell==='Company').length,'Awaiting approval'],[S.farmers.length,'Registered farmers'],[S.requests.filter(r=>r.status==='Pending').length,'Service requests pending'],[S.buyers.filter(b=>!b.verified).length,'Buyers awaiting approval']].map(x=>'<div class="card stat"><b>'+esc(x[0])+'</b><span>'+x[1]+'</span></div>').join('');
+  $('prices').innerHTML=Object.entries(S.prices).map(([k,v])=>'<div><label>'+esc(k)+'</label><input data-price="'+esc(k)+'" type="number" value="'+esc(v)+'"></div>').join('')+'<button data-act="savePrices">Save prices</button>';
+  const opts=['All','Company','Local buyers','Foreign buyers'];
+  $('tabs').innerHTML=opts.map(o=>'<button class="'+(o===filter?'on':'')+'" data-filter="'+o+'">'+o+'</button>').join('');
+  const rows=L.filter(l=>filter==='All'||l.sell===filter).map(l=>{
+    const next={Pending:'Approved',Approved:'Collected'}[l.status];
+    let a='';if(l.sell==='Company'){if(next)a+='<button data-act="status" data-id="'+l.id+'" data-v="'+next+'">Mark '+next+'</button> ';if(l.status==='Pending')a+='<button class="red" data-act="status" data-id="'+l.id+'" data-v="Rejected">Reject</button>'}else a='<span style="color:var(--m)">'+(l.status==='Sold'?'Sold to '+esc(l.soldTo)+' at KES '+esc(l.soldPrice)+'/kg':'Open for buyers, asking KES '+esc(l.ask)+'/kg')+'</span>';
+    return [esc(l.farmer),esc(l.variety),l.kg,esc(l.sell),esc(l.transport+(l.point?' ('+l.point+')':'')),badge(l.status),a]});
+  $('listings').innerHTML=table(['Farmer','Variety','kg','Sell to','Transport','Status','Action'],rows);
+  $('requests').innerHTML=table(['Service','Farmer','Status','Action'],S.requests.map(r=>{const n={Pending:'Accepted',Accepted:'Done'}[r.status];return [esc(r.title),esc(r.farmer),badge(r.status),n?'<button data-act="rstatus" data-id="'+r.id+'" data-v="'+n+'">Mark '+n+'</button>':'']}));
+  $('buyers').innerHTML=table(['Name','Phone','Type','Status','Action'],S.buyers.map(b=>[esc(b.name),esc(b.phone),esc(b.type),b.verified?badge('Accepted').replace('Accepted','Approved'):badge('Pending'),b.verified?'<button class="red" data-act="verify" data-id="'+b.id+'" data-v="0">Revoke</button>':'<button data-act="verify" data-id="'+b.id+'" data-v="1">Approve</button>']));
+  $('farmers').innerHTML=table(['Name','Phone','Location'],S.farmers.map(f=>[esc(f.name),esc(f.phone),esc(f.place)]));
+  $('points').innerHTML=table(['Name','Place'],S.points.map(p=>[esc(p.name),esc(p.place)]));
+}
+const val=id=>$(id).value.trim(),clear=ids=>ids.forEach(i=>$(i).value='');
+document.addEventListener('click',async e=>{
+  const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;return render()}
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id,v=b.dataset.v;
+  try{
+    if(a==='logout')return logout();
+    if(a==='savePrices'){const o={};document.querySelectorAll('[data-price]').forEach(i=>o[i.dataset.price]=Number(i.value));await api('/prices/','PUT',o)}
+    if(a==='status')await api('/listings/'+id+'/status/','PATCH',{status:v});
+    if(a==='verify')await api('/buyers/'+id+'/','PATCH',{verified:v==='1'});
+    if(a==='rstatus')await api('/requests/'+id+'/status/','PATCH',{status:v});
+    if(a==='addOffer'){await api('/offers/','POST',{title:val('o-title'),price:val('o-price')});clear(['o-title','o-price'])}
+    if(a==='addFarmer'){await api('/farmers/','POST',{name:val('f-name'),phone:val('f-phone'),place:val('f-place')});clear(['f-name','f-phone','f-place'])}
+    if(a==='addPoint'){await api('/points/','POST',{name:val('p-name'),place:val('p-place')});clear(['p-name','p-place'])}
+    await load();
+  }catch(err){alert(err.message)}
+});
+$('go').onclick=async()=>{$('err').textContent='';try{const d=await api('/auth/login/','POST',{username:$('u').value,password:$('p').value});if(d.user.role!=='company'){$('err').textContent='This dashboard is for the company account.';return}token=d.token;localStorage.setItem('avo_tok',token);show()}catch(e){$('err').textContent=e.message}};
+show();
+</script></body></html>

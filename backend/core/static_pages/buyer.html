@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avocado Manager | Buyers</title>
+<style>
+:root{--g:#1B7F3B;--d:#14532D;--l:#E8F5EC;--t:#1F2937;--m:#6B7280;--line:#E5E7EB;--a:#B45309;--r:#B91C1C}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:var(--t);background:#fff}
+header{background:var(--g);color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header h1{font-size:20px;margin:0}main{max-width:900px;margin:0 auto;padding:20px}
+h2{color:var(--d);font-size:18px;margin:6px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px}.card h3{margin:0 0 4px;font-size:17px;color:var(--d)}
+.m{color:var(--m);font-size:13px}.price{margin:8px 0;font-weight:600}
+input,select{padding:9px;border:1px solid var(--line);border-radius:8px;font-size:14px;width:100%;margin:4px 0 10px}
+label{font-size:12px;color:var(--m)}
+button{background:var(--g);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer;width:100%;margin-top:4px}
+button.ghost{background:var(--l);color:var(--g)}button.out{background:#fff;color:var(--g);width:auto;margin:0}
+.tabs{display:flex;gap:8px;margin-bottom:16px}.tabs button{width:auto;background:#fff;color:var(--g);border:1px solid var(--g)}.tabs button.on{background:var(--g);color:#fff}
+.badge{font-size:12px;font-weight:700;border:1px solid;border-radius:10px;padding:2px 8px;white-space:nowrap}
+.Pending,.Open{color:var(--a)}.Accepted,.Sold{color:var(--g);background:var(--l)}.Rejected,.Withdrawn{color:var(--r)}
+.top{display:flex;justify-content:space-between;align-items:start;gap:8px}
+#auth{max-width:360px;margin:60px auto;padding:0 20px}#err{color:var(--r);font-size:14px;min-height:20px}
+.empty{color:var(--m);padding:20px 0}
+.banner{background:#FEF3C7;border:1px solid var(--a);color:#78350F;border-radius:10px;padding:12px;margin-bottom:14px;font-size:14px}
+.locked button,.locked input,.locked label{display:none}
+</style></head><body>
+<div id="auth" hidden>
+  <h1 style="color:var(--d);margin-bottom:4px">Avocado Manager</h1>
+  <p class="m" style="margin-top:0">Buy avocados directly from farmers.</p>
+  <div class="tabs"><button id="t-login" class="on" data-act="mode" data-v="login">Log in</button><button id="t-reg" data-act="mode" data-v="register">Create account</button></div>
+  <div id="reg" hidden>
+    <label>Your name or company</label><input id="name">
+    <label>Phone</label><input id="phone" type="tel">
+    <label>Buyer type</label><select id="btype"><option value="local">Local buyer</option><option value="foreign">Foreign buyer</option></select>
+  </div>
+  <label>Username</label><input id="u" autocapitalize="none">
+  <label>Password</label><input id="p" type="password">
+  <div id="err"></div><button id="go">Log in</button>
+</div>
+<div id="app" hidden>
+  <header><h1 id="title">Avocado Manager</h1><button class="out" data-act="logout">Log out</button></header>
+  <main>
+    <div class="tabs"><button id="tab-market" class="on" data-tab="market">Market</button><button id="tab-bids" data-tab="bids">My bids</button></div>
+    <div id="market"></div><div id="bids" hidden></div>
+  </main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kes=n=>'KES '+Number(n).toLocaleString();
+let token=localStorage.getItem('avo_buyer_tok'),S=null,mode='login';
+async function api(path,method,body){
+  const r=await fetch('/api'+path,{method:method||'GET',headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:body?JSON.stringify(body):undefined});
+  let d=null;try{d=await r.json()}catch(e){}
+  if(!r.ok){if(r.status===401&&token)logout();const m=d&&(d.detail||(Array.isArray(d)?d[0]:Object.values(d).flat()[0]));throw new Error(m||'Request failed ('+r.status+')')}
+  return d;
+}
+function logout(){token=null;localStorage.removeItem('avo_buyer_tok');show()}
+function show(){$('auth').hidden=!!token;$('app').hidden=!token;if(token)load()}
+async function load(){
+  try{S=await api('/state/');if(S.role!=='buyer'){alert('This page is for buyers. Use the app or the company dashboard for other roles.');return logout()}render()}
+  catch(e){if(token)alert(e.message)}
+}
+function render(){
+  $('title').textContent='Avocado Manager: '+(S.buyerType==='foreign'?'foreign':'local')+' buyer, '+S.name;
+  $('market').classList.toggle('locked',!S.verified);
+  $('market').innerHTML=(S.verified?'':'<div class="banner">Your account is waiting for approval by the company. You can browse the produce, but you cannot buy or bid until you are approved.</div>')+(S.listings.length?'<h2>Produce for sale</h2><div class="grid">'+S.listings.map(l=>
+    '<div class="card"><div class="top"><h3>'+esc(l.variety)+', '+esc(l.kg)+' kg</h3></div><div class="m">Farmer: '+esc(l.farmer)+'</div>'+
+    '<div class="price">Asking '+kes(l.ask)+'/kg, total '+kes(l.ask*l.kg)+'</div>'+
+    '<button data-act="buy" data-id="'+l.id+'" data-ask="'+l.ask+'" data-kg="'+l.kg+'" data-name="'+esc(l.variety)+'">Buy at '+kes(l.ask)+'/kg</button>'+
+    (l.allowBids?'<label style="display:block;margin-top:10px">'+(l.myBid?'Your bid (KES per kg), change it here':'Your bid (KES per kg)')+'</label><input id="bid-'+l.id+'" type="number" min="1" value="'+esc(l.myBid||'')+'">'+
+      '<button class="ghost" data-act="bid" data-id="'+l.id+'">'+(l.myBid?'Update bid':'Place bid')+'</button>':'<div class="m" style="margin-top:10px">This farmer accepts the asking price only.</div>')+'</div>').join('')+'</div>'
+    :'<div class="empty">No produce for sale right now. Check back soon, farmers add new listings often.</div>');
+  $('bids').innerHTML=S.bids.length?'<h2>My bids and purchases</h2><div class="grid">'+S.bids.map(b=>
+    '<div class="card"><div class="top"><h3>'+esc(b.variety)+', '+esc(b.kg)+' kg</h3><span class="badge '+esc(b.status)+'">'+esc(b.status)+'</span></div>'+
+    '<div class="m">Farmer: '+esc(b.farmer)+'</div><div class="price">Your price '+kes(b.price)+'/kg, total '+kes(b.price*b.kg)+'</div>'+
+    (b.status==='Accepted'?'<div>Call the farmer on <b>'+esc(b.contact||'no number given')+'</b> to arrange payment and pick-up.</div>':'')+
+    (b.status==='Pending'?'<button class="ghost" data-act="withdraw" data-id="'+b.id+'">Withdraw bid</button>':'')+'</div>').join('')+'</div>'
+    :'<div class="empty">You have no bids yet. Open the Market tab to buy or bid.</div>';
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-tab]');
+  if(t){['market','bids'].forEach(k=>{$(k).hidden=k!==t.dataset.tab;$('tab-'+k).classList.toggle('on',k===t.dataset.tab)});return}
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+  try{
+    if(a==='mode'){mode=b.dataset.v;$('reg').hidden=mode!=='register';$('t-login').classList.toggle('on',mode==='login');$('t-reg').classList.toggle('on',mode==='register');$('go').textContent=mode==='login'?'Log in':'Create account';$('err').textContent='';return}
+    if(a==='logout')return logout();
+    if(a==='buy'){if(!confirm('Buy '+b.dataset.kg+' kg of '+b.dataset.name+' at '+kes(b.dataset.ask)+'/kg, total '+kes(b.dataset.ask*b.dataset.kg)+'?'))return;await api('/listings/'+id+'/bids/','POST',{buy:true})}
+    if(a==='bid'){const v=Number($('bid-'+id).value);if(!v||v<=0)return alert('Enter your bid in KES per kg.');await api('/listings/'+id+'/bids/','POST',{price:v})}
+    if(a==='withdraw')await api('/bids/'+id+'/','PATCH',{status:'Withdrawn'});
+    await load();
+  }catch(err){alert(err.message);load()}
+});
+$('go').onclick=async()=>{
+  $('err').textContent='';
+  try{
+    const body={username:$('u').value,password:$('p').value};
+    if(mode==='register'){Object.assign(body,{name:$('name').value,phone:$('phone').value,role:'buyer',buyer_type:$('btype').value})}
+    const d=await api(mode==='login'?'/auth/login/':'/auth/register/','POST',body);
+    if(d.user.role!=='buyer'){$('err').textContent='This page is for buyers.';return}
+    token=d.token;localStorage.setItem('avo_buyer_tok',token);show();
+  }catch(e){$('err').textContent=e.message}
+};
+show();
+</script></body></html>
